@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced Random Forest Techniques | ML Blog</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=JetBrains+Mono:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+  window.MathJax = {
+    tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+    svg: { fontCache: 'global' }
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<style>
+:root {
+  --ink: #0e0e0e;
+  --paper: #f7f4ef;
+  --cream: #ede9e1;
+  --accent: #c0392b;
+  --gold: #d4a843;
+  --teal: #1a6b5c;
+  --purple: #5b3a8c;
+  --rust: #8b3a2a;
+  --muted: #6b6560;
+  --border: #d5cfc6;
+  --code-bg: #1a1a2e;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+
+/* ── NOISE TEXTURE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0.4;
+}
+
+/* ── HERO ── */
+.hero {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 4rem 2rem;
+  background: var(--ink);
+  overflow: hidden;
+}
+
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(192,57,43,0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(192,57,43,0.08) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+
+.hero-glow {
+  position: absolute;
+  width: 600px; height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(192,57,43,0.15) 0%, transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  animation: pulse 4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.6; }
+  50% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+}
+
+.hero-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 1.5rem;
+  position: relative;
+  z-index: 2;
+}
+
+.hero h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(2.5rem, 7vw, 6rem);
+  font-weight: 900;
+  color: #f7f4ef;
+  line-height: 1.05;
+  position: relative;
+  z-index: 2;
+  max-width: 900px;
+}
+
+.hero h1 em {
+  font-style: italic;
+  color: var(--gold);
+}
+
+.hero-sub {
+  margin-top: 1.5rem;
+  font-size: 1.1rem;
+  color: rgba(247,244,239,0.55);
+  max-width: 580px;
+  position: relative;
+  z-index: 2;
+  font-weight: 300;
+}
+
+.hero-meta {
+  display: flex;
+  gap: 2rem;
+  margin-top: 3rem;
+  position: relative;
+  z-index: 2;
+}
+
+.hero-meta-item {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: rgba(247,244,239,0.4);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hero-meta-item span {
+  display: block;
+  color: rgba(247,244,239,0.8);
+  font-size: 0.85rem;
+  margin-top: 0.2rem;
+}
+
+.scroll-hint {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: rgba(247,244,239,0.3);
+  font-size: 0.7rem;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  animation: bounce 2s ease-in-out infinite;
+}
+
+.scroll-hint::after {
+  content: '';
+  display: block;
+  width: 1px;
+  height: 40px;
+  background: linear-gradient(to bottom, rgba(247,244,239,0.3), transparent);
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(6px); }
+}
+
+/* ── NAV ── */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(247,244,239,0.92);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+}
+
+.nav-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+}
+
+.nav-logo {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.nav-links {
+  display: flex;
+  gap: 2rem;
+  list-style: none;
+}
+
+.nav-links a {
+  text-decoration: none;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  transition: color 0.2s;
+  position: relative;
+}
+
+.nav-links a::after {
+  content: '';
+  position: absolute;
+  bottom: -2px; left: 0; right: 0;
+  height: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform 0.2s;
+}
+
+.nav-links a:hover { color: var(--ink); }
+.nav-links a:hover::after { transform: scaleX(1); }
+
+/* ── LAYOUT ── */
+.container {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 0 2rem;
+}
+
+.wide-container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 2rem;
+}
+
+/* ── SECTION HEADERS ── */
+.section-opener {
+  padding: 5rem 0 1rem;
+}
+
+.section-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.section-label::before {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  background: var(--accent);
+}
+
+.section-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.section-desc {
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 300;
+  max-width: 560px;
+}
+
+/* ── OVERVIEW CARDS ── */
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
+  margin: 3rem 0;
+}
+
+.overview-card {
+  position: relative;
+  padding: 1.75rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.25s;
+  overflow: hidden;
+  text-decoration: none;
+  display: block;
+  color: inherit;
+}
+
+.overview-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--card-color, var(--accent));
+}
+
+.overview-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.1);
+}
+
+.card-num {
+  font-family: 'Playfair Display', serif;
+  font-size: 3rem;
+  font-weight: 900;
+  color: var(--card-color, var(--accent));
+  opacity: 0.12;
+  position: absolute;
+  right: 1rem;
+  top: 0.5rem;
+  line-height: 1;
+}
+
+.card-icon { font-size: 1.5rem; margin-bottom: 0.75rem; }
+
+.card-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+
+.card-desc {
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* ── ARTICLE SECTIONS ── */
+.article-section {
+  padding: 4rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.article-section:first-of-type { border-top: none; }
+
+.topic-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.topic-badge {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+}
+
+.topic-title-group {}
+
+.topic-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+
+.topic-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* ── PROSE ── */
+.prose p {
+  font-size: 1rem;
+  color: #2a2520;
+  margin-bottom: 1.25rem;
+  font-weight: 300;
+}
+
+.prose h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 2rem 0 0.75rem;
+  color: var(--ink);
+}
+
+.prose h4 {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 1.75rem 0 0.5rem;
+}
+
+/* ── FORMULA BLOCKS ── */
+.formula-block {
+  background: var(--ink);
+  color: #f7f4ef;
+  padding: 2rem 2.5rem;
+  margin: 2rem 0;
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+}
+
+.formula-block::before {
+  content: 'FORMULA';
+  position: absolute;
+  top: 0.75rem;
+  right: 1rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  color: rgba(247,244,239,0.25);
+}
+
+.formula-block .formula-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 1rem;
+}
+
+.formula-block .MJX-TEX,
+.formula-block mjx-container {
+  color: #f7f4ef !important;
+}
+
+/* ── CALLOUT ── */
+.callout {
+  border-left: 3px solid var(--callout-color, var(--accent));
+  padding: 1rem 1.5rem;
+  margin: 1.75rem 0;
+  background: color-mix(in srgb, var(--callout-color, var(--accent)) 6%, white);
+}
+
+.callout-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--callout-color, var(--accent));
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.callout p {
+  font-size: 0.92rem;
+  color: var(--ink);
+  margin: 0;
+}
+
+/* ── FEATURE GRID ── */
+.feature-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+  margin: 2rem 0;
+  border: 1px solid var(--border);
+}
+
+.feature-cell {
+  background: var(--paper);
+  padding: 1.5rem;
+}
+
+.feature-cell-icon { font-size: 1.1rem; margin-bottom: 0.5rem; }
+.feature-cell-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+.feature-cell-desc { font-size: 0.83rem; color: var(--muted); }
+
+/* ── TABLE ── */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 0.88rem;
+}
+
+.data-table th {
+  background: var(--ink);
+  color: #f7f4ef;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.data-table td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink);
+}
+
+.data-table tr:nth-child(even) td { background: var(--cream); }
+
+.data-table .highlight {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ── STEPS ── */
+.steps {
+  margin: 2rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.step {
+  display: flex;
+  gap: 1.25rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--border);
+  align-items: flex-start;
+}
+
+.step:last-child { border-bottom: none; }
+
+.step-num {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--step-color, var(--accent));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 0.1rem;
+}
+
+.step-content {}
+.step-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-bottom: 0.25rem;
+}
+.step-desc { font-size: 0.87rem; color: var(--muted); }
+
+/* ── CODE BLOCK ── */
+.code-wrap {
+  margin: 1.75rem 0;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+}
+
+.code-header {
+  background: #141420;
+  padding: 0.6rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.code-header-dots { display: flex; gap: 6px; }
+.code-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+}
+.code-dot:nth-child(1) { background: #ff5f56; }
+.code-dot:nth-child(2) { background: #ffbd2e; }
+.code-dot:nth-child(3) { background: #27c93f; }
+
+.code-lang {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: rgba(247,244,239,0.35);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.code-wrap pre {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  font-size: 0.82rem !important;
+  line-height: 1.6 !important;
+}
+
+/* ── COMPARISON TABLE SECTION ── */
+.comparison-wrap {
+  overflow-x: auto;
+  margin: 2rem 0;
+}
+
+/* ── DIVIDER ── */
+.ornament {
+  text-align: center;
+  padding: 3rem 0 1rem;
+  color: var(--border);
+  font-size: 1.2rem;
+  letter-spacing: 1rem;
+}
+
+/* ── CONCLUSION ── */
+.conclusion {
+  background: var(--ink);
+  color: #f7f4ef;
+  padding: 5rem 2rem;
+  margin-top: 4rem;
+  text-align: center;
+}
+
+.conclusion h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+.conclusion p {
+  color: rgba(247,244,239,0.55);
+  max-width: 560px;
+  margin: 0 auto 3rem;
+  font-weight: 300;
+}
+
+.takeaway-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+  max-width: 900px;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.takeaway-card {
+  background: rgba(247,244,239,0.05);
+  border: 1px solid rgba(247,244,239,0.1);
+  padding: 1.5rem;
+  border-radius: 2px;
+}
+
+.takeaway-icon { font-size: 1.5rem; margin-bottom: 0.75rem; }
+.takeaway-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+  color: var(--gold);
+}
+.takeaway-desc { font-size: 0.8rem; color: rgba(247,244,239,0.5); line-height: 1.5; }
+
+/* ── FOOTER ── */
+footer {
+  background: #080808;
+  padding: 2rem;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  color: rgba(247,244,239,0.2);
+  letter-spacing: 0.08em;
+}
+
+footer a { color: rgba(247,244,239,0.4); text-decoration: none; }
+
+/* ── ANIMATIONS ── */
+.fade-in {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.fade-in.visible { opacity: 1; transform: translateY(0); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 640px) {
+  .hero-meta { flex-wrap: wrap; gap: 1rem; }
+  .feature-grid { grid-template-columns: 1fr; }
+  .nav-links { display: none; }
+  .formula-block { padding: 1.25rem 1rem; }
+  .overview-grid { grid-template-columns: 1fr 1fr; }
+}
+
+/* ── SCROLL PROGRESS ── */
+#progress-bar {
+  position: fixed;
+  top: 0; left: 0;
+  height: 2px;
+  background: var(--accent);
+  z-index: 9999;
+  transition: width 0.1s linear;
+}
+
+/* topic color helpers */
+.lightgbm-color { --card-color: #1a6b5c; }
+.weighted-color { --card-color: #1a3b6b; }
+.rotation-color { --card-color: #5b3a8c; }
+.online-color   { --card-color: #8b3a2a; }
+
+.lightgbm-badge { background: rgba(26,107,92,0.12); }
+.weighted-badge { background: rgba(26,59,107,0.12); }
+.rotation-badge { background: rgba(91,58,140,0.12); }
+.online-badge   { background: rgba(139,58,42,0.12); }
+
+</style>
+</head>
+<body>
+
+<div id="progress-bar"></div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-glow"></div>
+  <p class="hero-tag">Data Warehousing & Data Mining · ML Blog</p>
+  <h1>Advanced <em>Random Forest</em> Techniques</h1>
+  <p class="hero-sub">A deep dive into LightGBM, Weighted RF, Rotation Forest, and Online RF — with formulas, examples, and intuition.</p>
+  <div class="hero-meta">
+    <div class="hero-meta-item">Author <span>V. Leela Pravallika</span></div>
+    <div class="hero-meta-item">ID <span>AP23110010944</span></div>
+    <div class="hero-meta-item">Topics <span>4 Techniques</span></div>
+  </div>
+  <div class="scroll-hint">scroll</div>
+</section>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-inner">
+    <span class="nav-logo">RF · Blog</span>
+    <ul class="nav-links">
+      <li><a href="#lightgbm">LightGBM</a></li>
+      <li><a href="#weighted">Weighted RF</a></li>
+      <li><a href="#rotation">Rotation Forest</a></li>
+      <li><a href="#online">Online RF</a></li>
+      <li><a href="#comparison">Comparison</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- OVERVIEW -->
+<section class="section-opener">
+  <div class="container">
+    <div class="section-label">Overview</div>
+    <h2 class="section-title">Four Pillars of<br>Modern Ensemble Learning</h2>
+    <p class="section-desc">Each technique extends classical Random Forests in a fundamentally different way — speed, accuracy, diversity, or adaptivity.</p>
+  </div>
+</section>
+
+<div class="wide-container">
+  <div class="overview-grid">
+    <a href="#lightgbm" class="overview-card lightgbm-color">
+      <span class="card-num">01</span>
+      <div class="card-icon">⚡</div>
+      <div class="card-name">LightGBM</div>
+      <div class="card-desc">Leaf-wise gradient boosting with histogram binning — up to 20× faster than XGBoost.</div>
+    </a>
+    <a href="#weighted" class="overview-card weighted-color">
+      <span class="card-num">02</span>
+      <div class="card-icon">⚖️</div>
+      <div class="card-name">Weighted RF</div>
+      <div class="card-desc">OOB-driven tree weighting that amplifies strong learners and mutes the weak ones.</div>
+    </a>
+    <a href="#rotation" class="overview-card rotation-color">
+      <span class="card-num">03</span>
+      <div class="card-icon">🔄</div>
+      <div class="card-name">Rotation Forest</div>
+      <div class="card-desc">PCA-rotated feature spaces per tree, maximising diversity and accuracy on complex data.</div>
+    </a>
+    <a href="#online" class="overview-card online-color">
+      <span class="card-num">04</span>
+      <div class="card-icon">📡</div>
+      <div class="card-name">Online RF</div>
+      <div class="card-desc">Incremental stream-based learning — no retraining needed as new data arrives.</div>
+    </a>
+  </div>
+</div>
+
+<div class="ornament">· · ·</div>
+
+<!-- ═══════════════════════════════════
+     SECTION 1 — LIGHTGBM
+═══════════════════════════════════ -->
+<section id="lightgbm" class="article-section">
+  <div class="container">
+
+    <div class="topic-header fade-in">
+      <div class="topic-badge lightgbm-badge">⚡</div>
+      <div class="topic-title-group">
+        <div class="topic-eyebrow">Section 01</div>
+        <h2 class="topic-title" style="color:#1a6b5c;">LightGBM</h2>
+      </div>
+    </div>
+
+    <div class="prose fade-in">
+      <p><strong>LightGBM (Light Gradient Boosting Machine)</strong> is a gradient boosting framework developed by Microsoft. Unlike traditional level-wise tree growth, LightGBM uses a <em>leaf-wise</em> (best-first) strategy that splits the leaf with the highest loss reduction — producing deeper, more accurate trees with far fewer iterations.</p>
+
+      <h3>Core Idea: Leaf-Wise Growth</h3>
+      <p>Standard GBDT algorithms (like XGBoost) expand all leaves at the same depth level-by-level. LightGBM instead always expands the single leaf with the greatest gain, regardless of depth. This leads to asymmetric but more accurate trees.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Gradient Boosting Objective</div>
+      <p style="color:rgba(247,244,239,0.5);font-size:0.82rem;margin-bottom:1rem;">The overall objective to minimise at each boosting round $t$:</p>
+      $$\mathcal{L}^{(t)} = \sum_{i=1}^{n} \ell\!\left(y_i,\; \hat{y}_i^{(t-1)} + f_t(x_i)\right) + \Omega(f_t)$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">where $\ell$ is the loss function and $\Omega(f_t) = \gamma T + \frac{1}{2}\lambda\|w\|^2$ is the regularisation term ($T$ = number of leaves, $w$ = leaf weights).</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Optimal Leaf Split Gain</div>
+      <p style="color:rgba(247,244,239,0.5);font-size:0.82rem;margin-bottom:1rem;">The gain from splitting leaf $j$ into left ($L$) and right ($R$) children:</p>
+      $$\text{Gain} = \frac{1}{2}\left[\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L+G_R)^2}{H_L+H_R+\lambda}\right] - \gamma$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$G = \sum g_i$ (sum of first-order gradients), $H = \sum h_i$ (sum of second-order gradients / Hessians), $\lambda$ = L2 regularisation, $\gamma$ = minimum gain threshold.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Optimal Leaf Weight</div>
+      $$w_j^* = -\frac{G_j}{H_j + \lambda}$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">The optimal prediction value assigned to leaf $j$ after the split is determined.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Histogram-Based Split Finding</div>
+      <p style="color:rgba(247,244,239,0.5);font-size:0.82rem;margin-bottom:1rem;">Continuous feature $x_i$ is binned into $K$ discrete bins. Gradients are accumulated per bin:</p>
+      $$G_b = \sum_{x_i \in \text{bin}_b} g_i, \quad H_b = \sum_{x_i \in \text{bin}_b} h_i$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">Complexity reduces from $\mathcal{O}(n)$ to $\mathcal{O}(K)$ per feature — where $K \ll n$.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Final Prediction (Ensemble)</div>
+      $$\hat{y}_i = \sum_{t=1}^{T} \eta \cdot f_t(x_i)$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$\eta$ is the learning rate (shrinkage), $T$ is the total number of trees (boosting rounds).</p>
+    </div>
+
+    <h3 class="prose" style="margin-top:2rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;">How LightGBM Works</h3>
+    <div class="steps fade-in">
+      <div class="step">
+        <div class="step-num" style="--step-color:#1a6b5c;">1</div>
+        <div class="step-content">
+          <div class="step-title">Bin Features (Histogram)</div>
+          <div class="step-desc">Convert continuous features into $K$ discrete bins. Accumulate gradients and Hessians per bin for $\mathcal{O}(K)$ split finding.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="--step-color:#1a6b5c;">2</div>
+        <div class="step-content">
+          <div class="step-title">Find Best Leaf</div>
+          <div class="step-desc">Evaluate all current leaves and identify the one with maximum gain — not all nodes at a given depth.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="--step-color:#1a6b5c;">3</div>
+        <div class="step-content">
+          <div class="step-title">Split & Update Histogram</div>
+          <div class="step-desc">Split the chosen leaf into two children; update histograms using the parent–sibling subtraction trick: $H_{\text{child}} = H_{\text{parent}} - H_{\text{sibling}}$.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="--step-color:#1a6b5c;">4</div>
+        <div class="step-content">
+          <div class="step-title">Repeat Until Stopping Criteria</div>
+          <div class="step-desc">Stop when max depth, min samples, or max iterations reached. Sum all trees for final prediction.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout fade-in" style="--callout-color:#1a6b5c;">
+      <div class="callout-label">🔑 Key Advantage</div>
+      <p>LightGBM can be <strong>up to 20× faster than XGBoost</strong> on large datasets. Histogram binning reduces memory footprint while leaf-wise growth achieves lower loss with fewer splits.</p>
+    </div>
+
+    <h3 class="prose" style="margin-top:2rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;">Numerical Example — Age vs. Salary</h3>
+
+    <table class="data-table fade-in">
+      <thead><tr><th>Age (X)</th><th>Salary Y (₹)</th><th>Gradient $g_i$</th><th>Hessian $h_i$</th></tr></thead>
+      <tbody>
+        <tr><td>20</td><td>200</td><td class="highlight">+80</td><td class="highlight">1</td></tr>
+        <tr><td>30</td><td>300</td><td class="highlight">0</td><td class="highlight">1</td></tr>
+        <tr><td>40</td><td>400</td><td class="highlight">−80</td><td class="highlight">1</td></tr>
+      </tbody>
+    </table>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Prediction for Age = 25</div>
+      <p style="color:rgba(247,244,239,0.6);font-size:0.85rem;margin-bottom:0.75rem;">Pattern learned: $\hat{y} = 10 \times \text{Age}$</p>
+      $$\hat{y}(25) = 10 \times 25 = \textbf{₹250}$$
+      <p style="color:rgba(247,244,239,0.4);font-size:0.78rem;margin-top:0.5rem;">Residuals are minimised leaf-by-leaf across boosting rounds.</p>
+    </div>
+
+    <h3 class="prose" style="margin-top:2rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;">Features at a Glance</h3>
+    <div class="feature-grid fade-in">
+      <div class="feature-cell"><div class="feature-cell-icon">⚡</div><div class="feature-cell-name">Faster Training</div><div class="feature-cell-desc">Up to 20× faster than XGBoost via leaf-wise growth and histogram binning.</div></div>
+      <div class="feature-cell"><div class="feature-cell-icon">💾</div><div class="feature-cell-name">Less Memory</div><div class="feature-cell-desc">Histogram algorithm dramatically reduces memory footprint.</div></div>
+      <div class="feature-cell"><div class="feature-cell-icon">🎯</div><div class="feature-cell-name">High Accuracy</div><div class="feature-cell-desc">State-of-the-art on tabular data benchmarks.</div></div>
+      <div class="feature-cell"><div class="feature-cell-icon">📊</div><div class="feature-cell-name">Large Data</div><div class="feature-cell-desc">Millions of samples, thousands of features — handled efficiently.</div></div>
+    </div>
+
+    <div class="code-wrap fade-in">
+      <div class="code-header"><div class="code-header-dots"><div class="code-dot"></div><div class="code-dot"></div><div class="code-dot"></div></div><span class="code-lang">Python · LightGBM</span></div>
+      <pre><code class="language-python">import lightgbm as lgb
+from sklearn.model_selection import train_test_split
+
+# Training data
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+
+# Create dataset
+train_data = lgb.Dataset(X_train, label=y_train)
+
+# Parameters
+params = {
+    'objective': 'regression',
+    'num_leaves': 31,          # Controls tree complexity
+    'learning_rate': 0.05,     # Shrinkage η
+    'feature_fraction': 0.9,   # Column sub-sampling
+    'bagging_fraction': 0.8,   # Row sub-sampling
+    'bagging_freq': 5,
+    'lambda_l2': 0.1,          # L2 regularisation λ
+    'min_gain_to_split': 0.0,  # γ threshold
+}
+
+# Train: leaf-wise boosting with histogram binning
+model = lgb.train(params, train_data, num_boost_round=100)
+
+# Predict → ŷ = Σ η·f_t(x)
+preds = model.predict(X_test)</code></pre>
+    </div>
+
+  </div>
+</section>
+
+<div class="ornament">· · ·</div>
+
+<!-- ═══════════════════════════════════
+     SECTION 2 — WEIGHTED RF
+═══════════════════════════════════ -->
+<section id="weighted" class="article-section">
+  <div class="container">
+
+    <div class="topic-header fade-in">
+      <div class="topic-badge weighted-badge">⚖️</div>
+      <div class="topic-title-group">
+        <div class="topic-eyebrow">Section 02</div>
+        <h2 class="topic-title" style="color:#1a3b6b;">Weighted Random Forest</h2>
+      </div>
+    </div>
+
+    <div class="prose fade-in">
+      <p>A <strong>Weighted Random Forest</strong> extends the standard RF by assigning performance-based weights to individual trees. Instead of each tree casting an equal vote, better-performing trees (measured on Out-Of-Bag samples) have proportionally greater influence over the final prediction.</p>
+      <p>This is particularly effective on <em>imbalanced</em> or <em>noisy</em> datasets where some trees learn far better decision boundaries than others.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Tree Weight Formula</div>
+      <p style="color:rgba(247,244,239,0.5);font-size:0.82rem;margin-bottom:1rem;">Each tree $i$ receives a weight proportional to its OOB accuracy:</p>
+      $$w_i = \frac{\text{Acc}_i}{\displaystyle\sum_{j=1}^{N} \text{Acc}_j}$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$\text{Acc}_i$ = OOB accuracy of tree $i$, $N$ = total number of trees. Weights sum to 1: $\sum w_i = 1$.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Weighted Prediction (Regression)</div>
+      $$\hat{y} = \sum_{i=1}^{N} w_i \cdot \hat{y}_i$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$\hat{y}_i$ = prediction of tree $i$. Equivalent to a weighted average across all trees.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Weighted Voting (Classification)</div>
+      $$\hat{C} = \arg\max_c \sum_{i=1}^{N} w_i \cdot \mathbf{1}\!\left[\hat{y}_i = c\right]$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">Select class $c$ that accumulates the highest total weight from all trees predicting it.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Weighted Score (Binary, Threshold)</div>
+      $$S = \sum_{i=1}^{N} w_i \cdot p_i, \quad \hat{y} = \begin{cases}1 & S \geq 0.5 \\ 0 & S < 0.5\end{cases}$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$p_i \in \{0,1\}$ is tree $i$'s binary prediction. Threshold of 0.5 is standard but tunable.</p>
+    </div>
+
+    <h3 class="prose" style="margin-top:2rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;">How It Works</h3>
+    <div class="steps fade-in">
+      <div class="step">
+        <div class="step-num" style="--step-color:#1a3b6b;">1</div>
+        <div class="step-content"><div class="step-title">Train N Decision Trees</div><div class="step-desc">Bootstrap samples with random feature subsets — identical to standard RF.</div></div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="--step-color:#1a3b6b;">2</div>
+        <div class="step-content"><div class="step-title">Evaluate on OOB Samples</div><div class="step-desc">Each tree is tested on the ~37% data it never saw during training. This gives an unbiased accuracy estimate.</div></div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="--step-color:#1a3b6b;">3</div>
+        <div class="step-content"><div class="step-title">Assign Weights</div><div class="step-desc">$w_i = \text{Acc}_i / \sum \text{Acc}_j$. Higher accuracy → higher influence.</div></div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="--step-color:#1a3b6b;">4</div>
+        <div class="step-content"><div class="step-title">Weighted Aggregation</div><div class="step-desc">Final answer = $\sum w_i \cdot \hat{y}_i$. Weak trees are silenced; strong trees dominate.</div></div>
+      </div>
+    </div>
+
+    <h3 class="prose" style="margin-top:2rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;">Numerical Examples</h3>
+
+    <h4 class="prose">Example 1 — Binary Classification</h4>
+    <table class="data-table fade-in">
+      <thead><tr><th>Tree</th><th>Prediction</th><th>OOB Accuracy</th><th>Weight $w_i$</th><th>Contribution $w_i \cdot p_i$</th></tr></thead>
+      <tbody>
+        <tr><td>Tree 1</td><td>Class 1 (=1)</td><td>92%</td><td class="highlight">0.70</td><td>1 × 0.70 = 0.70</td></tr>
+        <tr><td>Tree 2</td><td>Class 0 (=0)</td><td>78%</td><td class="highlight">0.30</td><td>0 × 0.30 = 0.00</td></tr>
+        <tr><td><strong>Total</strong></td><td></td><td></td><td></td><td class="highlight">0.70 > 0.5 → Class 1 ✓</td></tr>
+      </tbody>
+    </table>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Decision Calculation</div>
+      $$S = (1 \times 0.70) + (0 \times 0.30) = 0.70 > 0.5 \implies \hat{y} = \text{Class 1}$$
+    </div>
+
+    <h4 class="prose">Example 2 — House Price Regression</h4>
+    <table class="data-table fade-in">
+      <thead><tr><th>Tree</th><th>Price Prediction</th><th>Weight $w_i$</th><th>Contribution</th></tr></thead>
+      <tbody>
+        <tr><td>Tree 1</td><td>₹100</td><td class="highlight">0.60</td><td>100 × 0.60 = ₹60</td></tr>
+        <tr><td>Tree 2</td><td>₹200</td><td class="highlight">0.40</td><td>200 × 0.40 = ₹80</td></tr>
+      </tbody>
+    </table>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Weighted House Price</div>
+      $$\hat{y} = (100 \times 0.60) + (200 \times 0.40) = 60 + 80 = \textbf{₹140}$$
+    </div>
+
+    <div class="feature-grid fade-in">
+      <div class="feature-cell"><div class="feature-cell-icon">🎯</div><div class="feature-cell-name">Improved Accuracy</div><div class="feature-cell-desc">Better-performing trees have proportionally more say in the final prediction.</div></div>
+      <div class="feature-cell"><div class="feature-cell-icon">📉</div><div class="feature-cell-name">Reduces Errors</div><div class="feature-cell-desc">Poorly performing trees contribute less noise to the ensemble.</div></div>
+      <div class="feature-cell"><div class="feature-cell-icon">🧪</div><div class="feature-cell-name">OOB Evaluation</div><div class="feature-cell-desc">~37% held-out data per tree gives a free, unbiased accuracy estimate.</div></div>
+      <div class="feature-cell"><div class="feature-cell-icon">⚖️</div><div class="feature-cell-name">Adaptive Weighting</div><div class="feature-cell-desc">Weights can be updated dynamically as new OOB statistics accumulate.</div></div>
+    </div>
+
+  </div>
+</section>
+
+<div class="ornament">· · ·</div>
+
+<!-- ═══════════════════════════════════
+     SECTION 3 — ROTATION FOREST
+═══════════════════════════════════ -->
+<section id="rotation" class="article-section">
+  <div class="container">
+
+    <div class="topic-header fade-in">
+      <div class="topic-badge rotation-badge">🔄</div>
+      <div class="topic-title-group">
+        <div class="topic-eyebrow">Section 03</div>
+        <h2 class="topic-title" style="color:#5b3a8c;">Rotation Forest</h2>
+      </div>
+    </div>
+
+    <div class="prose fade-in">
+      <p>Proposed by <strong>Rodríguez et al. (2006)</strong>, Rotation Forest applies <em>Principal Component Analysis (PCA)</em> to rotate the feature space before training each tree. Because each tree sees a differently rotated dataset, tree diversity is dramatically increased — leading to better generalisation, especially on high-dimensional data like text, images, and genomics.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">PCA Rotation Matrix</div>
+      <p style="color:rgba(247,244,239,0.5);font-size:0.82rem;margin-bottom:1rem;">For each tree, features are split into $K$ random subsets $F_1, \ldots, F_K$. PCA is applied per subset:</p>
+      $$\mathbf{R}_k = \text{PCA}(\mathbf{X}_{F_k}^{\text{bootstrap}})$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$\mathbf{R}_k$ is the matrix of eigenvectors (principal components) for feature group $k$.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Full Rotation Matrix Assembly</div>
+      $$\mathbf{R} = \text{BlockDiag}\!\left(\mathbf{R}_1, \mathbf{R}_2, \ldots, \mathbf{R}_K\right)_{\text{(column permuted)}}$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">Sub-matrices $\mathbf{R}_k$ are arranged in a sparse block-diagonal structure and columns are permuted to align with the original feature ordering.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Rotated Feature Matrix</div>
+      $$\mathbf{X}' = \mathbf{X} \cdot \mathbf{R}$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">Each tree $t$ is trained on its own rotated dataset $\mathbf{X}'_t = \mathbf{X} \cdot \mathbf{R}_t$, where $\mathbf{R}_t$ is unique to that tree.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Ensemble Prediction (Majority Vote)</div>
+      $$\hat{C}(\mathbf{x}) = \arg\max_c \sum_{t=1}^{T} \mathbf{1}\!\left[h_t(\mathbf{x} \cdot \mathbf{R}_t) = c\right]$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">Each tree $h_t$ predicts on the rotated input $\mathbf{x} \cdot \mathbf{R}_t$; the class with the most votes wins.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">PCA Principal Components (Recap)</div>
+      <p style="color:rgba(247,244,239,0.5);font-size:0.82rem;margin-bottom:1rem;">PCA finds directions of maximum variance by solving the eigenvalue problem:</p>
+      $$\mathbf{C}\,\mathbf{v} = \lambda\,\mathbf{v}, \quad \text{where } \mathbf{C} = \frac{1}{n-1}\mathbf{X}^\top \mathbf{X}$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$\mathbf{C}$ is the covariance matrix, $\mathbf{v}$ are eigenvectors (rotation directions), $\lambda$ are eigenvalues (variance explained).</p>
+    </div>
+
+    <h3 class="prose" style="margin-top:2rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;">How It Works</h3>
+    <div class="steps fade-in">
+      <div class="step"><div class="step-num" style="--step-color:#5b3a8c;">1</div><div class="step-content"><div class="step-title">Divide Features into $K$ Groups</div><div class="step-desc">Randomly split feature set $F$ into $K$ non-overlapping subsets: $F_1, F_2, \ldots, F_K$.</div></div></div>
+      <div class="step"><div class="step-num" style="--step-color:#5b3a8c;">2</div><div class="step-content"><div class="step-title">Apply PCA per Group</div><div class="step-desc">Run PCA on each subset $F_k$ using a bootstrap sample → produces rotation matrix $\mathbf{R}_k$.</div></div></div>
+      <div class="step"><div class="step-num" style="--step-color:#5b3a8c;">3</div><div class="step-content"><div class="step-title">Assemble Full Rotation Matrix $\mathbf{R}$</div><div class="step-desc">Combine all $\mathbf{R}_k$ into a block-diagonal matrix $\mathbf{R}$ — encodes the full feature transformation.</div></div></div>
+      <div class="step"><div class="step-num" style="--step-color:#5b3a8c;">4</div><div class="step-content"><div class="step-title">Train on Rotated Data $\mathbf{X}' = \mathbf{X}\mathbf{R}$</div><div class="step-desc">Each tree trains on its own unique rotated version. Decorrelated features improve split quality.</div></div></div>
+      <div class="step"><div class="step-num" style="--step-color:#5b3a8c;">5</div><div class="step-content"><div class="step-title">Ensemble & Predict</div><div class="step-desc">Majority vote across all trees, each using its own rotation, gives the final label.</div></div></div>
+    </div>
+
+    <h3 class="prose" style="margin-top:2rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;">Numerical Example — PCA Rotation</h3>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Student Marks: Math (X₁=80) & Science (X₂=60)</div>
+      <p style="color:rgba(247,244,239,0.5);font-size:0.82rem;margin-bottom:1rem;">Given rotation matrix $\mathbf{R} = \begin{bmatrix}0.7 & 0.3\\ 0.3 & 0.7\end{bmatrix}$:</p>
+      $$Z_1 = 0.7 \times 80 + 0.3 \times 60 = 56 + 18 = \mathbf{74}$$
+      $$Z_2 = 0.3 \times 80 + 0.7 \times 60 = 24 + 42 = \mathbf{66}$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$Z_1$ captures maximum variance; $Z_2$ captures the remaining. Features are decorrelated after rotation.</p>
+    </div>
+
+    <table class="data-table fade-in">
+      <thead><tr><th>Property</th><th>Original Axes (X₁, X₂)</th><th>Rotated Axes (Z₁, Z₂)</th></tr></thead>
+      <tbody>
+        <tr><td>Feature Correlation</td><td>High</td><td class="highlight">Zero (decorrelated)</td></tr>
+        <tr><td>Variance Captured</td><td>Spread across both</td><td class="highlight">Z₁ captures most</td></tr>
+        <tr><td>Tree Diversity</td><td>Low</td><td class="highlight">High (unique per tree)</td></tr>
+        <tr><td>Accuracy on Complex Data</td><td>Standard</td><td class="highlight">State-of-the-art</td></tr>
+      </tbody>
+    </table>
+
+  </div>
+</section>
+
+<div class="ornament">· · ·</div>
+
+<!-- ═══════════════════════════════════
+     SECTION 4 — ONLINE RF
+═══════════════════════════════════ -->
+<section id="online" class="article-section">
+  <div class="container">
+
+    <div class="topic-header fade-in">
+      <div class="topic-badge online-badge">📡</div>
+      <div class="topic-title-group">
+        <div class="topic-eyebrow">Section 04</div>
+        <h2 class="topic-title" style="color:#8b3a2a;">Online Random Forest</h2>
+      </div>
+    </div>
+
+    <div class="prose fade-in">
+      <p>Traditional Random Forests are <em>batch learners</em> — they require the entire dataset upfront. <strong>Online Random Forest</strong> breaks this constraint by processing data one sample at a time from a stream, continuously updating trees (typically Hoeffding Trees or Mondrian Trees) without full retraining.</p>
+      <p>This makes Online RF essential for <strong>real-time systems</strong>: IoT sensors, financial fraud detection, social media streams, and edge computing.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Hoeffding Bound (Split Decision)</div>
+      <p style="color:rgba(247,244,239,0.5);font-size:0.82rem;margin-bottom:1rem;">Split a node when the information gain difference between the top-2 attributes exceeds:</p>
+      $$\varepsilon = \sqrt{\frac{R^2 \ln(1/\delta)}{2n}}$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$R$ = range of the gain metric, $\delta$ = confidence parameter, $n$ = number of samples seen at this node. If $\Delta G > \varepsilon$, split now — guaranteed to be the right split with probability $\geq 1-\delta$.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Poisson Bootstrap (Online Bagging)</div>
+      <p style="color:rgba(247,244,239,0.5);font-size:0.82rem;margin-bottom:1rem;">To simulate bootstrap sampling in a stream, each sample is fed to tree $t$ exactly $k$ times, where $k$ is drawn from a Poisson distribution:</p>
+      $$k \sim \text{Poisson}(\lambda = 1)$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$P(k) = e^{-1}/k!$. On average each tree sees each sample once, replicating batch bootstrapping in expectation.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Information Gain for Split Evaluation</div>
+      $$\Delta G(A) = H(S) - \sum_{v \in A} \frac{|S_v|}{|S|} H(S_v)$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$H(S) = -\sum_c p_c \log_2 p_c$ is the entropy of class distribution at node $S$. Accumulated incrementally using sufficient statistics (class counts per bin) without storing raw data.</p>
+    </div>
+
+    <div class="formula-block fade-in">
+      <div class="formula-title">Ensemble Prediction (Streaming)</div>
+      $$\hat{y}(x_t) = \arg\max_c \sum_{i=1}^{N} \hat{P}_i(c \mid x_t)$$
+      <p style="color:rgba(247,244,239,0.45);font-size:0.78rem;margin-top:0.75rem;">$\hat{P}_i(c \mid x_t)$ is tree $i$'s class probability estimate at time step $t$. The forest is always ready to predict — even before full convergence.</p>
+    </div>
+
+    <h3 class="prose" style="margin-top:2rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;">How It Works</h3>
+    <div class="steps fade-in">
+      <div class="step"><div class="step-num" style="--step-color:#8b3a2a;">1</div><div class="step-content"><div class="step-title">Initialise Forest</div><div class="step-desc">Create $N$ empty Hoeffding or Mondrian Trees ready to receive streaming data.</div></div></div>
+      <div class="step"><div class="step-num" style="--step-color:#8b3a2a;">2</div><div class="step-content"><div class="step-title">Receive New Sample $(x_t, y_t)$</div><div class="step-desc">Each data point arrives one at a time from the stream.</div></div></div>
+      <div class="step"><div class="step-num" style="--step-color:#8b3a2a;">3</div><div class="step-content"><div class="step-title">Update Each Tree (Poisson Replication)</div><div class="step-desc">Sample $k \sim \text{Poisson}(1)$ and update tree $t$ with the sample $k$ times. Accumulate split statistics per node.</div></div></div>
+      <div class="step"><div class="step-num" style="--step-color:#8b3a2a;">4</div><div class="step-content"><div class="step-title">Check Hoeffding Bound</div><div class="step-desc">If $\Delta G > \varepsilon$, split the node. Otherwise accumulate more evidence.</div></div></div>
+      <div class="step"><div class="step-num" style="--step-color:#8b3a2a;">5</div><div class="step-content"><div class="step-title">Predict Immediately</div><div class="step-desc">Use the current forest state to classify/predict at any point in the stream.</div></div></div>
+    </div>
+
+    <h3 class="prose" style="margin-top:2rem;font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;">Numerical Example — Fraud Detection</h3>
+
+    <table class="data-table fade-in">
+      <thead><tr><th>Time</th><th>Amount</th><th>Location</th><th>Label</th><th>Model Update</th></tr></thead>
+      <tbody>
+        <tr><td>t=1</td><td>₹500</td><td>City A</td><td>Normal</td><td>Learns: low amt + home = Normal</td></tr>
+        <tr><td>t=2</td><td>₹50,000</td><td>Foreign</td><td>FRAUD</td><td>Learns: high amt + foreign = FRAUD</td></tr>
+        <tr><td>t=3</td><td>₹48,000</td><td>Foreign</td><td><strong>?</strong></td><td class="highlight">Predicts: FRAUD ⚠️ Alert triggered</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout fade-in" style="--callout-color:#8b3a2a;">
+      <div class="callout-label">🔑 Key Insight</div>
+      <p>No batch cycle needed — the model adapts to new fraud patterns <em>continuously</em> and can detect anomalies in milliseconds. This is impossible with batch Random Forests.</p>
+    </div>
+
+    <div class="feature-grid fade-in">
+      <div class="feature-cell"><div class="feature-cell-icon">⚡</div><div class="feature-cell-name">Real-Time Learning</div><div class="feature-cell-desc">Processes each incoming data point immediately — no waiting for batch completion.</div></div>
+      <div class="feature-cell"><div class="feature-cell-icon">🔄</div><div class="feature-cell-name">No Full Retraining</div><div class="feature-cell-desc">Incremental updates avoid expensive retraining cycles.</div></div>
+      <div class="feature-cell"><div class="feature-cell-icon">🎯</div><div class="feature-cell-name">Concept Drift Detection</div><div class="feature-cell-desc">Automatically adjusts to changes in data distribution over time.</div></div>
+      <div class="feature-cell"><div class="feature-cell-icon">📡</div><div class="feature-cell-name">Streaming Data Support</div><div class="feature-cell-desc">Works with IoT, financial tickers, social media, and unbounded streams.</div></div>
+    </div>
+
+  </div>
+</section>
+
+<div class="ornament">· · ·</div>
+
+<!-- ═══════════════════════════════════
+     COMPARISON TABLE
+═══════════════════════════════════ -->
+<section id="comparison" class="article-section">
+  <div class="container">
+    <div class="section-label">Comparison</div>
+    <h2 class="section-title" style="margin-bottom:0.5rem;">Side-by-Side</h2>
+    <p style="color:var(--muted);font-weight:300;margin-bottom:2rem;">How the four techniques differ across the dimensions that matter most.</p>
+
+    <div class="comparison-wrap fade-in">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>⚡ LightGBM</th>
+            <th>⚖️ Weighted RF</th>
+            <th>🔄 Rotation Forest</th>
+            <th>📡 Online RF</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Core Idea</strong></td><td>Leaf-wise boosting</td><td>OOB-weighted voting</td><td>PCA feature rotation</td><td>Incremental stream learning</td></tr>
+          <tr><td><strong>Training Mode</strong></td><td>Batch (sequential)</td><td>Batch</td><td>Batch</td><td>Online (streaming)</td></tr>
+          <tr><td><strong>Diversity Source</strong></td><td>Residual correction</td><td>Bootstrap samples</td><td>PCA rotation per tree</td><td>Poisson replication</td></tr>
+          <tr><td><strong>Aggregation</strong></td><td>$\sum \eta \cdot f_t(x)$</td><td>$\sum w_i \hat{y}_i$</td><td>Majority vote (rotated)</td><td>Avg class probability</td></tr>
+          <tr><td><strong>Best For</strong></td><td>Large-scale tabular data</td><td>Imbalanced/noisy data</td><td>High-dimensional data</td><td>Real-time streams</td></tr>
+          <tr><td><strong>Memory</strong></td><td>Low (histograms)</td><td>Moderate</td><td>Higher (rotation mats)</td><td>Low (sufficient stats)</td></tr>
+          <tr><td><strong>Key Formula</strong></td><td>Gain split formula</td><td>$w_i = \text{Acc}_i / \sum \text{Acc}_j$</td><td>$X' = X \cdot R$</td><td>Hoeffding bound $\varepsilon$</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- CONCLUSION -->
+<section class="conclusion">
+  <h2>Key Takeaways</h2>
+  <p>Each technique solves a different fundamental limitation of classical Random Forests. Choosing the right one depends on your data, speed, and deployment constraints.</p>
+  <div class="takeaway-grid">
+    <div class="takeaway-card">
+      <div class="takeaway-icon">⚡</div>
+      <div class="takeaway-name">LightGBM</div>
+      <div class="takeaway-desc">Leaf-wise boosting with histogram optimisation — ideal for fast, large-scale ML tasks.</div>
+    </div>
+    <div class="takeaway-card">
+      <div class="takeaway-icon">⚖️</div>
+      <div class="takeaway-name">Weighted RF</div>
+      <div class="takeaway-desc">Performance-based tree weighting — silences weak learners, amplifies strong ones.</div>
+    </div>
+    <div class="takeaway-card">
+      <div class="takeaway-icon">🔄</div>
+      <div class="takeaway-name">Rotation Forest</div>
+      <div class="takeaway-desc">PCA-based feature rotation — maximum diversity for complex classification tasks.</div>
+    </div>
+    <div class="takeaway-card">
+      <div class="takeaway-icon">📡</div>
+      <div class="takeaway-name">Online RF</div>
+      <div class="takeaway-desc">Stream-compatible incremental learning — real-time predictions without retraining.</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p style="margin-bottom:0.4rem;">Advanced Random Forest Techniques · Data Warehousing & Data Mining</p>
+  <p>V. Leela Pravallika · AP23110010944 · <a href="#">GitHub</a></p>
+</footer>
+
+<script>
+// Scroll progress
+const bar = document.getElementById('progress-bar');
+window.addEventListener('scroll', () => {
+  const pct = window.scrollY / (document.body.scrollHeight - window.innerHeight) * 100;
+  bar.style.width = pct + '%';
+});
+
+// Fade-in on scroll
+const obs = new IntersectionObserver((entries) => {
+  entries.forEach((e, i) => {
+    if (e.isIntersecting) {
+      setTimeout(() => e.target.classList.add('visible'), i * 60);
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
+
+// Highlight.js
+document.addEventListener('DOMContentLoaded', () => hljs.highlightAll());
+</script>
+</body>
+</html>
